@@ -1,182 +1,40 @@
-# How do I submit patches to Android Common Kernels
+# Motorola moto g45 5G (`fogos`) — KernelSU Next + SUSFS v1.5.5
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
+Custom 5.4.302 kernel branch based on `LineageOS/android_kernel_motorola_sm6375` commit [`5504f9c8673a`](https://github.com/LineageOS/android_kernel_motorola_sm6375/commit/5504f9c8673a9a24f45bea28f126613c11d29201) (matching Evolution X `v12.0-20260729` / Android 17).
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+## Included Features
+- **KernelSU Next** (`pershoot/KernelSU-Next`, `next-susfs` `v1.1.1`, Kprobes hook mode)
+- **SUSFS `v1.5.5` (NON-GKI)** (`simonpunk/susfs4ksu`, `kernel-5.4` branch):
+  - `sus_path`, `sus_mount`, `sus_kstat`, `try_umount`, `spoof_uname`, `spoof_cmdline_or_bootconfig`, `open_redirect`, `hide_ksu_susfs_symbols`, `enable_log`
+  - Uses `ANDROID_KABI_RESERVE(4)` in `struct vfsmount` (zero struct ABI change)
+- **Host OpenSSL 4.x compatibility fix** in `scripts/extract-cert.c`
+- **17 backported bug/security fixes** from newer `lineage-24.0` commits (zero vendor `.ko` ABI break):
+  - Adreno/GPU: `7475137f0091`, `ab499e8e5e7a`
+  - Display/Touch: `feec2c26a8e3` (DSI HBM backlight race), `7cc2e78e40f3` (`touchscreen_mmi` gesture press check)
+  - QCOM/UFS: `7069c8cb38f8`, `8b8ab2f46537` (`qseecom`), `f4ba593e91a9`, `11c689c2872e` (`icnss2`), `1ea49743a6c3` (`ufs-qcom`)
+  - Core/Security: `4b5b5b20952f` (`af_unix` UAF), `f4526aeed3fc` (`f2fs` compress UAF), `db44a74f9fae` (`tipc` double-free), `cb4928f986cc` (`crypto/drbg`), `d058b71b0394` (`crypto/ecc`), `8dce1820ddda` (`inet/frags`), `12714013a094` (`tun`), `089462b80f50` (`ipv4` RCU free)
 
-# Common Kernel patch requirements
+## Compatibility Patches
+- `ksun_susfs_patches/0001-ksun-susfs-v1.5.5-5.4-compat.patch`:
+  - `pkg_observer.c`: `fsnotify_ops.handle_event` wrapper for Linux `< 5.9`
+  - `core_hook.c`: `ksu_try_umount` alias + `#ifdef` guards for SUSFS v1.5.9+ commands absent in v1.5.5
 
-- All patches must conform to the Linux kernel coding standards and pass `script/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+## Tested On
+- Device: Motorola moto g45 5G (`fogos`, SM6375 / `holi`)
+- ROM: Evolution X `v12.0-20260729` (Android 17, header v3)
+- Compiler: Android clang `r563880c` (21.0.0)
+- Verified via `fastboot boot`: `sys.boot_completed=1`, `53/53` h/w sensors, Wi-Fi, JIO 4G LTE/IWLAN, audio, 3 cameras, FPC fingerprint, touch, charging, 60 vendor `.ko` modules loaded, `CONFIG_KSU_SUSFS=y`, zero `BUG`/`Oops`/`vermagic`/kprobe errors.
 
-Additional requirements are listed below based on patch type
-
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
-
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry-picked from ...)` line
-    - Example:
-        - if the upstream commit message is
+## Build
+```bash
+chmod +x build_fogos.sh
+CLANG_DIR=/path/to/clang-r563880c ./build_fogos.sh
 ```
-        important patch from upstream
+Output: `../out/arch/arm64/boot/Image` (repack with your ROM's stock `boot.img` using `unpack_bootimg` + `mkbootimg --header_version 3` and test with `fastboot boot` before flashing).
 
-        This is the detailed description of the important patch
+> **Warning:** Always back up your stock `boot_a.img` before flashing. Flashing custom kernels carries brick/bootloop risk.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
-        - then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry-picked from c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry-picked from ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry-picked from c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [ Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
-
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`. This
-must be a stable maintainer branch (not rebased, so don't use `linux-next` for example).
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
-        - then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-## Requirements for Android-specific patches: `ANDROID:`
-
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
-
-        This is the detailed description of the important fix
-
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
-
-# Vibrator driver for HHG device
-## How to merge the driver into kernel source tree
-
- 1. Copy \${this_project}/drivers/hid/hid-aksys.c into \${your_kernel_root}/drivers/hid/
-
- 2. Compare and merge \${this_project}/drivers/hid/hid-ids.h into \${your_kernel_root}/drivers/hid/hid-ids.h :
- Add the following code before the last line of this file
-
-    ```c
-		#define USB_VENDER_ID_QUALCOMM  0x0a12
-		#define USB_VENDER_ID_TEMP_HHG_AKSY 0x1234
-		#define USB_PRODUCT_ID_AKSYS_HHG  0x1000
-    ```
-
- 3. Merge \${this_project}/drivers/hid/Kconfig into \${your_kernel_root}/drivers/hid/Kconfig :
-Add the following code before the last line of this file
-
-		config HID_AKSYS_QRD
-    		tristate "AKSys gamepad USB adapter support"
-    		depends on HID
-    		---help---
-    		Support for AKSys gamepad USB adapter
-
-    	config AKSYS_QRD_FF
-    		bool "AKSys gamepad USB adapter force feedback support"
-    		depends on HID_AKSYS_QRD
-    		select INPUT_FF_MEMLESS
-    		---help---
-    		Say Y here if you have a AKSys gamepad USB adapter and want to
-    		enable force feedback support for it.
-    		
- 4. Merge \${this_project}/drivers/hid/Makefile into \${your_kernel_root}/drivers/hid/Makefile :
- Add the following code at the end of this file
-
-		obj-$(CONFIG_HID_AKSYS_QRD)	+= hid-aksys.o
-		
- 5. Modify your kernel's default build configuration file. Add the following two lines:
-
-        CONFIG_HID_AKSYS_QRD=m
-        CONFIG_AKSYS_QRD_FF=y
+## Credits
+- [LineageOS/android_kernel_motorola_sm6375](https://github.com/LineageOS/android_kernel_motorola_sm6375)
+- [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) / [pershoot/KernelSU-Next](https://github.com/pershoot/KernelSU-Next)
+- [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu)
