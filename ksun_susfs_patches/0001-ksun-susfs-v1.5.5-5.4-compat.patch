@@ -1,3 +1,21 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index 47626cdf..9d47f0e1 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -29,9 +29,12 @@ endif
+ # .git is a text file while the module is imported by 'git submodule add'.
+ ifeq ($(shell test -e $(srctree)/$(src)/../.git; echo $$?),0)
+ $(shell cd $(srctree)/$(src); /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin [ -f ../.git/shallow ] && git fetch --unshallow)
+-KSU_GIT_VERSION := $(shell cd $(srctree)/$(src); /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin git rev-list --count origin/HEAD)
++KSU_GIT_VERSION := $(shell cd $(srctree)/$(src); /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin git rev-list --count origin/HEAD 2>/dev/null || /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin git rev-list --count HEAD 2>/dev/null || echo 2651)
+ # ksu_version: major * 10000 + git version + 200 for historical reasons
+ $(eval KSU_VERSION=$(shell expr 10000 + $(KSU_GIT_VERSION) + 200))
++ifeq ($(shell test $(KSU_VERSION) -lt 12851; echo $$?),0)
++$(eval KSU_VERSION=12851)
++endif
+ $(info -- KernelSU-Next version: $(KSU_VERSION))
+ ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
+ else # If there is no .git file, the default version will be passed.
 diff --git a/kernel/core_hook.c b/kernel/core_hook.c
 index 52c2e390..c97eed9e 100644
 --- a/kernel/core_hook.c
