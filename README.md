@@ -1,4 +1,4 @@
-# `fogos` KernelSU-Next + SUSFS (`5.4.302-moto`)
+# FogosKSU (`5.4.302-moto`)
 
 > NON-GKI Android kernel for **Motorola moto g45 5G (`fogos`, SM6375 / `holi`)** integrating **KernelSU-Next (`next-susfs`, `v1.1.1` / `12851`)**, **SUSFS `v1.5.5`**, and **17 ABI-safe `lineage-24.0` backports**.
 
@@ -8,7 +8,7 @@
 
 | Component | Details |
 | :--- | :--- |
-| **Source / Branch** | [`nXtCyberNet/android_kernel_motorola_sm6375`](https://github.com/nXtCyberNet/android_kernel_motorola_sm6375) (`fogos-ksun-susfs`) |
+| **Source / Branch** | [`nXtCyberNet/FogosKSU`](https://github.com/nXtCyberNet/FogosKSU) (`fogos-ksun-susfs`) |
 | **Upstream Base** | `LineageOS/android_kernel_motorola_sm6375` @ [`5504f9c8673a`](https://github.com/LineageOS/android_kernel_motorola_sm6375/commit/5504f9c8673a9a24f45bea28f126613c11d29201) |
 | **Kernel** | Linux `5.4.302-moto` (NON-GKI, `CONFIG_LTO_CLANG=y`, `CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE=y`) |
 | **Toolchain** | Android Clang `r563880c` (`21.0.0`) with full LLVM binutils (`LLVM=1 LLVM_IAS=1`, `ld.lld`) |
@@ -104,7 +104,7 @@ Resulting artifact: `../out/arch/arm64/boot/Image` (built with `OUT_DIR` overrid
 
 Flashing custom kernels can cause bootloops or data loss — **back up your stock `boot_a.img` and proceed at your own risk.** Only use on ROMs matching the `fogos` SM6375 vendor module ABI.
 
-When opening an issue on [GitHub Issues](https://github.com/nXtCyberNet/android_kernel_motorola_sm6375/issues), attach:
+When opening an issue on [GitHub Issues](https://github.com/nXtCyberNet/FogosKSU/issues), attach:
 - ROM name/build date and `uname -a`
 - Whether the failure occurs via `fastboot boot` or after flashing
 - Relevant `dmesg` / `pstore` (`console-ramoops`) output
